@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Passat CC 2011 - Automatic Drive</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100vh;background:#263b2c}
+#hud{position:fixed;top:12px;left:12px;color:white;background:#07131dcc;padding:10px 14px;border-radius:12px;font-weight:bold;line-height:1.5;z-index:2}
+#title{font-size:13px;color:#ffd54a}#speed{font-size:25px}
+.controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;z-index:3}
+.group{display:flex;gap:12px}.ctrl{width:68px;height:68px;border:2px solid #ffffffaa;border-radius:18px;background:#111d;color:white;font-size:25px;font-weight:bold;box-shadow:0 4px 12px #0008;touch-action:none}
+.ctrl.long{width:82px;height:82px;font-size:14px}.ctrl:active{background:#e5a900;color:#111}
+#hint{position:fixed;top:12px;right:12px;color:#fff;background:#07131dcc;padding:8px 10px;border-radius:10px;font-size:12px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div id="title">VOLKSWAGEN PASSAT CC • 2011</div><div><span id="speed">0</span> km/h</div><div>Gear: <span id="gear">P</span> · Automatic</div></div>
+<div id="hint">Tap GAS to drive</div>
+<div class="controls">
+ <div class="group"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+ <div class="group"><button class="ctrl long" id="brake">BRAKE</button><button class="ctrl long" id="gas">GAS</button></div>
+</div>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+let W,H,dpr, speed=0, steer=0, offset=0, gas=false, brake=false, left=false,right=false, roadScroll=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+function bind(id,set){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();set(true)});['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,e=>{e.preventDefault();set(false)}))}
+bind('gas',v=>gas=v);bind('brake',v=>brake=v);bind('left',v=>left=v);bind('right',v=>right=v);
+function polygon(points,color){ctx.fillStyle=color;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill()}
+function drawCar(x,y,scale=1){
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ // shadow
+ ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(0,8,31,53,0,0,Math.PI*2);ctx.fill();
+ // body
+ polygon([[-23,-48],[23,-48],[31,-27],[29,37],[20,51],[-20,51],[-29,37],[-31,-27]],'#bfc5cb');
+ polygon([[-20,-42],[20,-42],[25,-22],[24,31],[17,44],[-17,44],[-24,31],[-25,-22]],'#26394b');
+ // roof/glass
+ polygon([[-19,-25],[19,-25],[17,9],[-17,9]],'#101d2b');
+ polygon([[-17,14],[17,14],[14,31],[-14,31]],'#182b3c');
+ // windshield shine
+ polygon([[-16,-22],[0,-22],[-7,5],[-16,5]],'#7895a7');
+ // hood + lights
+ polygon([[-23,-43],[-12,-47],[12,-47],[23,-43],[20,-29],[-20,-29]],'#d8dde1');
+ ctx.fillStyle='#fff5c7';ctx.fillRect(-23,-42,8,5);ctx.fillRect(15,-42,8,5);
+ ctx.fillStyle='#d51f24';ctx.fillRect(-23,38,8,5);ctx.fillRect(15,38,8,5);
+ ctx.fillStyle='#151515';ctx.fillRect(-30,-29,5,17);ctx.fillRect(25,-29,5,17);ctx.fillRect(-30,25,5,17);ctx.fillRect(25,25,5,17);
+ ctx.restore();
+}
+function frame(){
+ let dt=1/60;
+ if(gas)speed=Math.min(220,speed+48*dt);
+ else speed=Math.max(0,speed-9*dt);
+ if(brake)speed=Math.max(0,speed-105*dt);
+ let target=(right?1:0)-(left?1:0);steer+=(target-steer)*.12;
+ offset=Math.max(-W*.28,Math.min(W*.28,offset+steer*(speed/220)*5));
+ roadScroll=(roadScroll+speed*dt*2.2)%80;
+ ctx.clearRect(0,0,W,H);
+ // scenery
+ ctx.fillStyle='#426c43';ctx.fillRect(0,0,W,H);
+ for(let y=-80;y<H+80;y+=80){let yy=(y+roadScroll)% (H+80);ctx.fillStyle='#315a38';ctx.fillRect(0,yy,W,38);ctx.fillStyle='#4f7947';ctx.fillRect(0,yy+38,W,42)}
+ let cx=W/2-offset, rw=Math.min(W*.78,520);
+ polygon([[cx-rw*.35,0],[cx+rw*.35,0],[cx+rw*.72,H],[cx-rw*.72,H]],'#34383d');
+ // road edges
+ polygon([[cx-rw*.35-8,0],[cx-rw*.35,0],[cx-rw*.72,H],[cx-rw*.72-10,H]],'#eee');
+ polygon([[cx+rw*.35,0],[cx+rw*.35+8,0],[cx+rw*.72+10,H],[cx+rw*.72,H]],'#eee');
+ // lane markings
+ for(let y=-80;y<H+80;y+=80){let yy=(y+roadScroll)% (H+80);let width=4+yy/H*3;ctx.fillStyle='#f7f0cf';ctx.fillRect(cx-width/2,yy,width,38)}
+ // distant trees and streetlights
+ for(let i=0;i<8;i++){let y=((i*125+roadScroll*1.4)%(H+100))-50;let scale=.35+y/H*.7;let side=i%2?1:-1;let x=cx+side*(rw*.55+65*scale);ctx.fillStyle='#4a2d1c';ctx.fillRect(x-4*scale,y,8*scale,35*scale);ctx.fillStyle='#174b2a';ctx.beginPath();ctx.arc(x,y,18*scale,0,Math.PI*2);ctx.fill()}
+ drawCar(W/2+offset,H*.77,Math.max(.85,Math.min(1.25,W/420)));
+ document.getElementById('speed').textContent=Math.round(speed);
+ document.getElementById('gear').textContent=speed<1?'P':speed<15?'1':speed<35?'2':speed<65?'3':speed<100?'4':speed<145?'5':'6';
+ requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
